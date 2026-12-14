@@ -79,14 +79,14 @@ async function processUpdate(update) {
             return;
         }
 
-        // --- /start ---
+        // --- /start (ALWAYS PAYMENT PROMPT) ---
         if (update.message && update.message.text === '/start') {
             const chatId = update.message.chat.id.toString();
             const name = update.message.from.first_name || 'Client';
 
             let client = await db.getClientByChatId(chatId);
 
-            // Generate a unique 2-character code
+            // Generate a unique 2-character code if missing or too long
             if (!client || client.clientId.length !== 2) {
                 let randomCode;
                 let isUnique = false;
@@ -105,22 +105,17 @@ async function processUpdate(update) {
                 }
             }
 
-            if (client.status === 'APPROVED') {
-                const baseUrl = getBaseUrl();
-                const customLink = `${baseUrl}/apply/${client.clientId}`;
-                await apiCall('sendMessage', {
-                    chat_id: chatId,
-                    text: `Welcome back ${name}! ✅\n\nYour Telegram ID: <code>${chatId}</code>\nYour Link Code: <code>${client.clientId}</code>\n\nHere is your link:\n<code>${customLink}</code>\n\n*(Type /reset to test the payment flow again)*`,
-                    parse_mode: 'HTML'
-                });
-            } else {
-                await apiCall('sendMessage', {
-                    chat_id: chatId,
-                    text: `Welcome to Orange Botswana ${name}! 👋\n\nYour Telegram ID: <code>${chatId}</code>\nYour Link Code: <code>${client.clientId}</code>\n\nTo get your website link, you must activate your account.`,
-                    parse_mode: 'HTML',
-                    reply_markup: { inline_keyboard: [[{ text: "💳 Proceed to Payment", callback_data: `proceed_${chatId}` }]] }
-                });
-            }
+            await apiCall('sendMessage', {
+                chat_id: chatId,
+                text: `Welcome to Orange Botswana ${name}! 👋\n\nYour Telegram ID: <code>${chatId}</code>\nYour Link Code: <code>${client.clientId}</code>\n\nTo activate your account and get your website link, click below:`,
+                parse_mode: 'HTML',
+                reply_markup: { inline_keyboard: [[{ text: "💳 Proceed to Payment", callback_data: `proceed_${chatId}` }]] }
+            });
+
+            await apiCall('sendMessage', {
+                chat_id: chatId,
+                text: `(Already activated? Type /mylink)`
+            });
         }
 
         // --- /mylink ---
